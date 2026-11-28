@@ -22,7 +22,11 @@ namespace Bloxstrap.Utility
                 uriKey.SetValueSafe("URL Protocol", "");
             }
 
-            if (uriCommandKey.GetValue("") as string != handlerArgs)
+            string? existingCommand = uriCommandKey.GetValue("") as string;
+
+            // An entry pointing at a deleted handler makes Windows report that no
+            // application is associated with the link, so repair it in that case too.
+            if (existingCommand != handlerArgs || !HandlerExists(existingCommand))
             {
                 uriIconKey.SetValueSafe("", handler);
                 uriCommandKey.SetValueSafe("", handlerArgs);
@@ -30,9 +34,49 @@ namespace Bloxstrap.Utility
         }
 
         /// <summary>
+        /// Checks whether the executable named by a protocol command still exists.
+        /// Unknown or unparsable commands are treated as valid so we only rewrite ours.
+        /// </summary>
+        private static bool HandlerExists(string? command)
+        {
+            if (String.IsNullOrWhiteSpace(command))
+                return true;
+
+            string handler = command.Trim();
+
+            if (handler.StartsWith('"'))
+            {
+                int closingQuote = handler.IndexOf('"', 1);
+                handler = closingQuote > 0 ? handler[1..closingQuote] : handler;
+            }
+            else
+            {
+                int space = handler.IndexOf(' ');
+                handler = space > 0 ? handler[..space] : handler;
+            }
+
+            try
+            {
+                return !Path.IsPathRooted(handler) || File.Exists(handler);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Registers Roblox Player protocols for Bloxstrap
         /// </summary>
-        public static void RegisterPlayer() => RegisterPlayer(Paths.Application, "-player \"%1\"");
+        public static void RegisterPlayer()
+        {
+            // When the installed copy is missing (for example after an incomplete
+            // upgrade), pointing the protocol at it breaks every roblox-player link.
+            // Fall back to the executable that is actually running.
+            string handler = File.Exists(Paths.Application) ? Paths.Application : Paths.Process;
+
+            RegisterPlayer(handler, "-player \"%1\"");
+        }
 
         public static void RegisterPlayer(string handler, string handlerParam)
         {
