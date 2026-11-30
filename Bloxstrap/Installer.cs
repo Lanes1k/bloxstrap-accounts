@@ -50,7 +50,10 @@ namespace Bloxstrap
 
                 try
                 {
-                    File.Copy(Paths.Process, Paths.Application, true);
+                    // Repairing an install while running from the install directory
+                    // would copy the executable onto itself, which always fails.
+                    if (!String.Equals(Paths.Process, Paths.Application, StringComparison.OrdinalIgnoreCase))
+                        File.Copy(Paths.Process, Paths.Application, true);
                 }
                 catch (Exception ex)
                 {
